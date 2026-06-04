@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SegmentedButton · TADA Rider Design System</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@01ff0283e4f36e159ffacc91ddaf3c75a5fc4f9c/css/SpoqaHanSansNeo.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body, #root { margin: 0; padding: 0; }
+    body { font-family: "Spoqa Han Sans Neo", "Apple SD Gothic Neo", -apple-system, sans-serif; }
+  </style>
+
+  <!-- React 18 (CDN) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel: 브라우저에서 JSX 변환 -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="react">
+const { useState, useRef, useEffect } = React;
+
+
+/* ════════════════════════════════════════════════════════════
+   SegmentedButton — 상태/모션/접근성/레이블 정의 완성본
+   네이티브(iOS SwiftUI/UIKit · Android Compose) 구현 기준
+   ════════════════════════════════════════════════════════════ */
+
+const T = {
+  navy:      "#19254D",  // tada-navy · 선택 텍스트
+  navy50:    "#E6E9EF",  // navy-50 · 트랙/비선택 배경
+  white:     "#FFFFFF",  // 선택 thumb
+  gray500:   "#73788B",  // 비선택 텍스트
+  gray300:   "#9DA0AE",  // disabled 텍스트
+  navy50dis: "#EDEFF3",  // disabled 트랙
+};
+
+/* ── 완성 컴포넌트: 모든 상태 + thumb 슬라이드 애니메이션 ── */
+function SegmentedButton({ segments, value, onChange, disabled = false }) {
+  const trackRef = useRef(null);
+  const [thumb, setThumb] = useState({ left: 0, width: 0 });
+  const [pressedIdx, setPressedIdx] = useState(null);
+
+  // thumb 위치 계산 (선택 인덱스 기반)
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const seg = track.children[value + 1]; // +1: thumb가 첫 child
+    if (seg) setThumb({ left: seg.offsetLeft, width: seg.offsetWidth });
+  }, [value, segments.length]);
+
+  return (
+    <div
+      ref={trackRef}
+      role="tablist"
+      aria-disabled={disabled}
+      style={{
+        position: "relative",
+        display: "flex",
+        alignItems: "center",
+        width: "100%",
+        background: disabled ? T.navy50dis : T.navy50,
+        padding: 4,
+        borderRadius: 6,
+        opacity: disabled ? 0.5 : 1,
+        cursor: disabled ? "not-allowed" : "default",
+      }}
+    >
+      {/* 슬라이딩 thumb — 선택 세그먼트 위를 이동 */}
+      <div
+        aria-hidden
+        style={{
+          position: "absolute",
+          top: 4,
+          left: thumb.left,
+          width: thumb.width,
+          height: 46,
+          background: T.white,
+          borderRadius: 4,
+          boxShadow: "0 1px 3px rgba(25,37,77,0.12)",
+          // 모션: 스프링 근사 (cubic-bezier) · 220ms
+          transition: "left 0.22s cubic-bezier(0.32,0.72,0,1), width 0.22s cubic-bezier(0.32,0.72,0,1)",
+          zIndex: 0,
+        }}
+      />
+      {segments.map((label, i) => {
+        const selected = i === value;
+        const isPressed = pressedIdx === i;
+        return (
+          <button
+            key={i}
+            role="tab"
+            aria-selected={selected}
+            disabled={disabled}
+            onPointerDown={() => !disabled && setPressedIdx(i)}
+            onPointerUp={() => setPressedIdx(null)}
+            onPointerLeave={() => setPressedIdx(null)}
+            onClick={() => !disabled && onChange(i)}
+            style={{
+              position: "relative",
+              zIndex: 1,
+              flex: "1 0 0",
+              minWidth: 0,
+              height: 46,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 12,
+              borderRadius: 4,
+              border: "none",
+              background: "transparent",
+              cursor: disabled ? "not-allowed" : "pointer",
+              fontFamily: "'Spoqa Han Sans Neo','Apple SD Gothic Neo',sans-serif",
+              fontSize: 15,
+              lineHeight: "22px",
+              color: disabled ? T.gray300 : (selected ? T.navy : T.gray500),
+              fontWeight: selected ? 700 : 500,
+              whiteSpace: "nowrap",
+              // Pressed: 눌린 세그먼트만 살짝 축소 (thumb 아님)
+              transform: isPressed && !disabled ? "scale(0.96)" : "scale(1)",
+              transition: "transform 0.12s ease, color 0.18s ease",
+              WebkitTapHighlightColor: "transparent",
+            }}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════════════════════════
+   문서 레이아웃
+   ════════════════════════════════════════════════════════════ */
+const ACCENT = "#19254D", INK = "#262A38", SUB = "#73788B", LINE = "#E3E4E8", PAPER = "#FAFAFB";
+
+function Section({ no, title, sub, children }) {
+  return (
+    <section style={{ marginBottom: 44 }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 6, paddingBottom: 10, borderBottom: `2px solid ${INK}` }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: "#FFF", background: ACCENT, borderRadius: 4, padding: "2px 9px" }}>{no}</span>
+        <h2 style={{ fontSize: 19, fontWeight: 700, color: INK, margin: 0 }}>{title}</h2>
+      </div>
+      {sub && <p style={{ fontSize: 14, color: SUB, lineHeight: 1.6, margin: "12px 0 18px" }}>{sub}</p>}
+      {children}
+    </section>
+  );
+}
+
+function Card({ title, children, accent }) {
+  return (
+    <div style={{ background: "#FFF", border: `1px solid ${LINE}`, borderRadius: 12, padding: "18px 20px", marginBottom: 14, borderLeft: accent ? `3px solid ${accent}` : `1px solid ${LINE}` }}>
+      {title && <div style={{ fontSize: 13, fontWeight: 700, color: INK, marginBottom: 12 }}>{title}</div>}
+      {children}
+    </div>
+  );
+}
+
+function Spec({ rows }) {
+  return (
+    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+      <tbody>
+        {rows.map(([k, v, note], i) => (
+          <tr key={i} style={{ borderBottom: i < rows.length - 1 ? `1px solid ${LINE}` : "none" }}>
+            <td style={{ padding: "8px 14px 8px 0", color: SUB, fontWeight: 600, whiteSpace: "nowrap", verticalAlign: "top", width: 130 }}>{k}</td>
+            <td style={{ padding: "8px 14px 8px 0", color: INK, fontFamily: "ui-monospace,Menlo,monospace", verticalAlign: "top", fontSize: 12.5 }}>{v}</td>
+            {note !== undefined && <td style={{ padding: "8px 0", color: SUB, verticalAlign: "top" }}>{note}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Code({ children, lang }) {
+  return (
+    <pre style={{ background: "#1A1F33", color: "#E8EAF0", borderRadius: 8, padding: "14px 16px", fontSize: 12, lineHeight: 1.6, overflow: "auto", fontFamily: "ui-monospace,Menlo,monospace", margin: "10px 0 0" }}>
+      {lang && <div style={{ fontSize: 10, color: "#7B8199", marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>{lang}</div>}
+      <code>{children}</code>
+    </pre>
+  );
+}
+
+/* 모션 토큰 적용 예시 — 클릭 시 thumb 슬라이드 동작 확인 */
+function MotionDemo() {
+  const [v, setV] = useState(0);
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <SegmentedButton segments={["자동 결제", "직접 결제"]} value={v} onChange={setV}/>
+      <div style={{ fontSize: 11.5, color: SUB, marginTop: 8, textAlign: "center" }}>
+        ↑ 눌러보세요 · thumb가 220ms 스프링으로 슬라이드 이동합니다
+      </div>
+    </div>
+  );
+}
+
+function SegmentedButtonComplete() {
+  const [v1, setV1] = useState(0);
+  const [v2, setV2] = useState(0);
+
+  return (
+    <div style={{ fontFamily: "'Spoqa Han Sans Neo','Apple SD Gothic Neo','Noto Sans KR',-apple-system,sans-serif", background: PAPER, minHeight: "100vh", color: INK }}>
+      {/* 헤더 */}
+      <div style={{ background: ACCENT, color: "#FFF", padding: "40px 48px 32px" }}>
+        <div style={{ maxWidth: 880, margin: "0 auto" }}>
+          <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.6, letterSpacing: 1, textTransform: "uppercase", marginBottom: 10 }}>26 Rider Design System</div>
+          <h1 style={{ fontSize: 30, fontWeight: 700, margin: "0 0 12px" }}>SegmentedButton</h1>
+          <p style={{ fontSize: 15, opacity: 0.85, lineHeight: 1.6, margin: 0, maxWidth: 640 }}>
+            Pressed · Disabled · 전환 애니메이션 · 레이블 정책을 네이티브 구현 기준으로 확정합니다.
+          </p>
+        </div>
+      </div>
+
+      <div style={{ maxWidth: 880, margin: "0 auto", padding: "40px 48px 80px" }}>
+
+        {/* 라이브 데모 */}
+        <Section no="00" title="확정 컴포넌트 미리보기" sub="thumb 슬라이드 애니메이션 + 보정된 대비비가 적용된 최종 동작입니다. Disabled는 우측 예시를 확인하세요.">
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+            <Card title="Enabled · 탭하면 thumb가 이동">
+              <SegmentedButton segments={["자동 결제", "직접 결제"]} value={v1} onChange={setV1}/>
+              <div style={{ fontSize: 12, color: SUB, marginTop: 12 }}>3-segment도 확인 ↓</div>
+              <div style={{ marginTop: 8 }}><SegmentedButton segments={["item", "item", "item"]} value={v2} onChange={setV2}/></div>
+            </Card>
+            <Card title="Disabled · 전체 비활성">
+              <SegmentedButton segments={["자동 결제", "직접 결제"]} value={0} onChange={() => {}} disabled/>
+              <div style={{ fontSize: 12, color: SUB, marginTop: 12, lineHeight: 1.5 }}>트랙 opacity 0.5 · 텍스트 gray-300 · 입력 차단</div>
+            </Card>
+          </div>
+        </Section>
+
+        {/* 1. Pressed / Disabled */}
+        <Section no="01" title="Pressed · Disabled 상태 정의" sub="시안에 없던 두 상태를 정의합니다. 핵심: Pressed는 thumb가 아니라 '탭한 세그먼트'에 반응해야 합니다. 비선택 세그먼트를 눌렀을 때도 피드백이 필요하기 때문입니다.">
+          <Card title="Pressed (탭 다운 순간)" accent="#32A2FA">
+            <Spec rows={[
+              ["대상", "탭한 세그먼트", "선택/비선택 무관, 눌린 것만"],
+              ["효과", "scale 0.96", "thumb 아님 · 세그먼트 텍스트 영역"],
+              ["지속", "pointer down ~ up", "떼면 즉시 원복"],
+              ["duration", "120ms ease", "빠른 반응감"],
+              ["배경 변화", "없음", "scale로만 표현, 색 변화 X"],
+            ]}/>
+          </Card>
+          <Card title="Disabled (컨트롤 전체 비활성)" accent="#9DA0AE">
+            <Spec rows={[
+              ["트랙 배경", "navy-50 → #EDEFF3", "한 단계 옅게"],
+              ["트랙 opacity", "0.5", "전체에 적용"],
+              ["텍스트", "gray-300 #9DA0AE", "선택/비선택 모두 동일"],
+              ["thumb", "유지", "선택 위치는 보이되 톤 다운"],
+              ["입력", "차단", "탭/키보드 모두 무시"],
+              ["접근성", "aria-disabled=true", "스크린리더 안내"],
+            ]}/>
+            <div style={{ fontSize: 12.5, color: SUB, marginTop: 10, lineHeight: 1.6, padding: "10px 12px", background: PAPER, borderRadius: 6 }}>
+              개별 세그먼트 단위 disable(일부만 비활성)은 <strong style={{ color: INK }}>지원하지 않습니다.</strong> 세그먼트 컨트롤은 "현재 가능한 선택지 집합"을 보여주는 컨트롤이라, 일부만 죽이면 라디오 버튼 목록이 더 적합합니다. 옵션이 상황에 따라 사라져야 하면 세그먼트 개수 자체를 줄이세요.
+            </div>
+          </Card>
+        </Section>
+
+        {/* 2. 전환 애니메이션 */}
+        <Section no="02" title="전환 애니메이션 정의" sub="색상만 즉시 바뀌면 '어디서 어디로' 이동했는지 공간 인지가 끊깁니다. thumb가 물리적으로 슬라이드 이동하는 방식으로 확정합니다.">
+          <Card title="모션 스펙">
+            <Spec rows={[
+              ["방식", "thumb 슬라이드 이동", "흰 thumb가 선택 위치로 미끄러짐"],
+              ["속성", "위치(x) + 너비", "2/3 segment 너비가 다를 수 있어 width도 transition"],
+              ["duration", "220ms", "iOS/Android 공통"],
+              ["easing", "spring", "감쇠 스프링 (아래 플랫폼별 값)"],
+              ["텍스트 색", "180ms ease", "thumb보다 약간 빠르게 크로스페이드"],
+              ["thumb 그림자", "0 1px 3px rgba(25,37,77,0.12)", "떠 있는 느낌"],
+            ]}/>
+          </Card>
+          <Card title="플랫폼별 스프링 값">
+            <Code lang="iOS · SwiftUI">{`withAnimation(.spring(response: 0.32,
+                dampingFraction: 0.82)) {
+  selectedIndex = tappedIndex
+}
+// thumb는 matchedGeometryEffect로
+// 두 세그먼트 사이를 자동 보간`}</Code>
+            <Code lang="Android · Jetpack Compose">{`val thumbOffset by animateDpAsState(
+  targetValue = segmentOffset(selected),
+  animationSpec = spring(
+    dampingRatio = 0.82f,
+    stiffness = Spring.StiffnessMediumLow // ≈220ms
+  )
+)`}</Code>
+            <div style={{ fontSize: 12.5, color: SUB, marginTop: 12, lineHeight: 1.6 }}>
+              <strong style={{ color: INK }}>접근성 분기:</strong> OS의 "동작 줄이기"(iOS Reduce Motion / Android Remove Animations)가 켜져 있으면 슬라이드를 생략하고 즉시 전환(크로스페이드만)으로 폴백합니다.
+            </div>
+          </Card>
+        </Section>
+
+        {/* 3. 레이블 정책 */}
+        <Section no="03" title="레이블 길이 정책" sub="세그먼트 컨트롤은 옵션을 한눈에 '비교'하는 컨트롤입니다. 말줄임이 생기면 비교가 불가능해져 컨트롤의 존재 이유가 깨집니다. 따라서 말줄임은 금지하고 입력 단계에서 길이를 제약합니다.">
+          <Card title="규칙">
+            <Spec rows={[
+              ["최대 글자수", "2-segment: 5자 / 3-segment: 4자", "한글 기준"],
+              ["말줄임", "금지", "ellipsis 발생 = 디자인 에러로 간주"],
+              ["줄바꿈", "금지", "1줄 고정 (whiteSpace: nowrap)"],
+              ["폴백", "글자 초과 시 폰트 -1px 축소", "그래도 넘치면 레이블 재검토"],
+              ["아이콘", "텍스트만 권장", "아이콘+텍스트는 폭 더 잡아먹어 지양"],
+            ]}/>
+          </Card>
+          <Card title="좋은 예 / 나쁜 예">
+            <div style={{ display: "flex", gap: 12 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#22A565", marginBottom: 8 }}>GOOD</div>
+                <SegmentedButton segments={["자동 결제", "직접 결제"]} value={0} onChange={() => {}}/>
+                <div style={{ fontSize: 11.5, color: SUB, marginTop: 6 }}>짧고 대칭적, 한눈에 비교됨</div>
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#E5484D", marginBottom: 8 }}>BAD</div>
+                <div style={{ position: "relative", display: "flex", width: "100%", background: T.navy50, padding: 4, borderRadius: 6 }}>
+                  <div style={{ flex: 1, height: 46, background: T.white, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                    <span style={{ fontSize: 15, fontWeight: 700, color: T.navy, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "0 8px" }}>자동으로 결제…</span>
+                  </div>
+                  <div style={{ flex: 1, height: 46, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                    <span style={{ fontSize: 15, fontWeight: 500, color: T.gray500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "0 8px" }}>현장에서 직…</span>
+                  </div>
+                </div>
+                <div style={{ fontSize: 11.5, color: "#E5484D", marginTop: 6 }}>말줄임 발생 → 비교 불가</div>
+              </div>
+            </div>
+          </Card>
+        </Section>
+
+        {/* 토큰 완성본 */}
+        <Section no="04" title="토큰 명세" sub="SegmentedButton 구현에 필요한 전체 토큰입니다. 모든 값은 하드코딩 없이 토큰명으로 참조합니다.">
+          <Card title="Color">
+            {/* 예시: 색상 스와치 */}
+            <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+              {[
+                ["navy-50", "#E6E9EF"],
+                ["white", "#FFFFFF"],
+                ["tada-navy", "#19254D"],
+                ["gray-500", "#73788B"],
+                ["track-disabled", "#EDEFF3"],
+                ["gray-300", "#9DA0AE"],
+              ].map(([name, hex]) => (
+                <div key={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, width: 84 }}>
+                  <div style={{ width: 84, height: 40, borderRadius: 6, background: hex, border: `1px solid ${LINE}` }}/>
+                  <span style={{ fontSize: 10, color: SUB, fontFamily: "ui-monospace,Menlo,monospace" }}>{hex}</span>
+                  <span style={{ fontSize: 10, color: INK, textAlign: "center", lineHeight: 1.2 }}>{name}</span>
+                </div>
+              ))}
+            </div>
+            <Spec rows={[
+              ["트랙 배경", "color/palette/navy-50 · #E6E9EF"],
+              ["선택 thumb 배경", "color/palette/white · #FFFFFF"],
+              ["선택 텍스트", "color/brand/tada-navy · #19254D"],
+              ["비선택 텍스트", "color/palette/gray-500 · #73788B"],
+              ["disabled 트랙 배경", "color/semantic/segment-track-disabled · #EDEFF3"],
+              ["disabled 텍스트", "color/palette/gray-300 · #9DA0AE"],
+            ]}/>
+          </Card>
+
+          <Card title="Dimension · Radius">
+            {/* 예시: 치수 주석이 달린 세그먼트 */}
+            <div style={{ display: "flex", justifyContent: "center", padding: "20px 0 8px" }}>
+              <div style={{ position: "relative", width: 280 }}>
+                {/* 트랙 padding 주석 */}
+                <div style={{ position: "absolute", top: -14, left: 0, fontSize: 10, color: "#32A2FA", fontWeight: 700 }}>radius 6 · padding 4</div>
+                <div style={{ display: "flex", width: "100%", background: T.navy50, padding: 4, borderRadius: 6, gap: 0 }}>
+                  <div style={{ flex: 1, height: 46, background: T.white, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 3px rgba(25,37,77,0.12)" }}>
+                    <span style={{ fontSize: 15, fontWeight: 700, color: T.navy }}>자동 결제</span>
+                  </div>
+                  <div style={{ flex: 1, height: 46, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <span style={{ fontSize: 15, fontWeight: 500, color: T.gray500 }}>직접 결제</span>
+                  </div>
+                </div>
+                {/* 세그먼트 높이 주석 */}
+                <div style={{ position: "absolute", top: 18, right: -54, fontSize: 10, color: "#32A2FA", fontWeight: 700, whiteSpace: "nowrap" }}>↕ 46px</div>
+                {/* 세그먼트 radius 주석 */}
+                <div style={{ position: "absolute", bottom: -16, left: 4, fontSize: 10, color: SUB }}>seg radius 4 · padding 12</div>
+              </div>
+            </div>
+            <Spec rows={[
+              ["트랙 radius", "radius/r1_5 · 6px"],
+              ["트랙 padding", "dimension/x1 · 4px"],
+              ["세그먼트 radius", "radius/r1 · 4px"],
+              ["세그먼트 padding", "dimension/x3 · 12px"],
+              ["세그먼트 높이", "46px"],
+              ["세그먼트 너비", "flex 1 · 균등 분할"],
+            ]}/>
+          </Card>
+
+          <Card title="Typography · Spoqa Han Sans Neo">
+            {/* 예시: 선택/비선택 타이포 비교 */}
+            <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+              <div style={{ flex: 1, background: T.white, border: `1px solid ${LINE}`, borderRadius: 6, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <span style={{ fontSize: 15, fontWeight: 700, color: T.navy }}>자동 결제</span>
+                <span style={{ fontSize: 11, color: SUB }}>Bold 700</span>
+              </div>
+              <div style={{ flex: 1, background: T.navy50, borderRadius: 6, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <span style={{ fontSize: 15, fontWeight: 500, color: T.gray500 }}>직접 결제</span>
+                <span style={{ fontSize: 11, color: SUB }}>Medium 500</span>
+              </div>
+            </div>
+            <Spec rows={[
+              ["선택", "Semantic26/Body_2_Bold · 15 / 22 / 700"],
+              ["비선택", "Semantic26/Body_2_Medium · 15 / 22 / 500"],
+              ["정렬", "center"],
+            ]}/>
+          </Card>
+
+          <Card title="Motion · Effect">
+            {/* 예시: 클릭하면 thumb 슬라이드 동작 확인 */}
+            <MotionDemo/>
+            <Spec rows={[
+              ["thumb 전환", "motion/segment-thumb · 220ms / spring(0.82)"],
+              ["pressed 피드백", "motion/segment-press · 120ms / scale 0.96"],
+              ["텍스트 크로스페이드", "180ms / ease"],
+              ["thumb 그림자", "effect/segment-thumb-shadow · 0 1px 3px rgba(25,37,77,0.12)"],
+              ["reduce motion", "슬라이드 생략 · 즉시 전환 폴백"],
+            ]}/>
+          </Card>
+        </Section>
+
+        {/* 레이아웃 가이드 */}
+        <Section no="05" title="레이아웃 가이드" sub="페이지 안에 배치할 때 지켜야 할 제약입니다. 정확한 위치가 아니라 '이 컴포넌트가 어떤 환경에서도 깨지지 않도록' 하는 규칙입니다.">
+
+          <Card title="너비 · Width">
+            <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 16 }}>
+              {/* fill 예시 */}
+              <div>
+                <div style={{ fontSize: 11, color: SUB, marginBottom: 6 }}>기본: 컨테이너 너비를 꽉 채움 (fill)</div>
+                <SegmentedButton segments={["자동 결제", "직접 결제"]} value={0} onChange={() => {}}/>
+              </div>
+              {/* max-width 예시 */}
+              <div>
+                <div style={{ fontSize: 11, color: SUB, marginBottom: 6 }}>넓은 화면(태블릿 등): max-width 440으로 제한, 좌측 정렬 아닌 중앙</div>
+                <div style={{ maxWidth: 440, margin: "0 auto" }}>
+                  <SegmentedButton segments={["자동 결제", "직접 결제"]} value={0} onChange={() => {}}/>
+                </div>
+              </div>
+            </div>
+            <Spec rows={[
+              ["기본 너비", "100% (fill)", "부모 컨테이너 너비를 채움"],
+              ["최대 너비", "max-width 440px", "넓은 화면에서 과도하게 늘어나지 않게"],
+              ["좌우 여백", "컨테이너 padding 따름", "세그먼트 자체엔 마진 없음"],
+            ]}/>
+          </Card>
+
+          <Card title="최소 너비 · 레이블 보존">
+            <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#22A565", marginBottom: 8 }}>GOOD · 2-seg ≥ 240px</div>
+                <SegmentedButton segments={["자동 결제", "직접 결제"]} value={0} onChange={() => {}}/>
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#E5484D", marginBottom: 8 }}>BAD · 폭 부족 → 말줄임</div>
+                <div style={{ maxWidth: 150 }}>
+                  <div style={{ display: "flex", width: "100%", background: T.navy50, padding: 4, borderRadius: 6 }}>
+                    <div style={{ flex: 1, height: 46, background: T.white, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", boxShadow: "0 1px 3px rgba(25,37,77,0.12)" }}>
+                      <span style={{ fontSize: 15, fontWeight: 700, color: T.navy, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "0 6px" }}>자동 결…</span>
+                    </div>
+                    <div style={{ flex: 1, height: 46, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                      <span style={{ fontSize: 15, fontWeight: 500, color: T.gray500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "0 6px" }}>직접 결…</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <Spec rows={[
+              ["최소 너비 (2-seg)", "240px", "레이블 5자 기준 말줄임 방지선"],
+              ["최소 너비 (3-seg)", "300px", "레이블 4자 기준"],
+              ["좁아질 때", "컨테이너 재검토", "04번 레이블 정책과 연동 · 줄이지 말고 레이블/배치 재고"],
+            ]}/>
+          </Card>
+
+          <Card title="라벨 동반 규칙">
+            <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+              {/* 라벨 동반 */}
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#22A565", marginBottom: 8 }}>맥락이 불명확하면 라벨 동반</div>
+                <div style={{ background: "#FFF", border: `1px solid ${LINE}`, borderRadius: 8, padding: 14 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: INK, marginBottom: 8 }}>결제 방식</div>
+                  <SegmentedButton segments={["자동 결제", "직접 결제"]} value={0} onChange={() => {}}/>
+                </div>
+              </div>
+              {/* 단독 */}
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#22A565", marginBottom: 8 }}>레이블만으로 자명하면 단독</div>
+                <div style={{ background: "#FFF", border: `1px solid ${LINE}`, borderRadius: 8, padding: 14, display: "flex", alignItems: "center", height: "calc(100% - 28px)" }}>
+                  <div style={{ width: "100%" }}>
+                    <SegmentedButton segments={["전체", "진행중", "완료"]} value={0} onChange={() => {}}/>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <Spec rows={[
+              ["라벨 위치", "세그먼트 위, 좌측 정렬", "Body_3_Bold · 14px"],
+              ["라벨-세그먼트 간격", "dimension/x2 · 8px"],
+              ["판단 기준", "세그먼트가 '무엇을 가르는지' 자명한가", "자명하면 단독, 아니면 라벨"],
+            ]}/>
+          </Card>
+
+          <Card title="상하 여백 · 인접 요소">
+            <div style={{ background: PAPER, borderRadius: 8, padding: "8px 14px", marginBottom: 16 }}>
+              {/* 위 요소 */}
+              <div style={{ padding: "10px 0", fontSize: 13, color: SUB, borderBottom: `1px dashed ${LINE}` }}>↑ 위 요소 (제목/설명 등)</div>
+              <div style={{ fontSize: 10, color: "#32A2FA", fontWeight: 700, textAlign: "center", padding: "4px 0" }}>↕ x4 · 16px</div>
+              <SegmentedButton segments={["자동 결제", "직접 결제"]} value={0} onChange={() => {}}/>
+              <div style={{ fontSize: 10, color: "#32A2FA", fontWeight: 700, textAlign: "center", padding: "4px 0" }}>↕ x4 · 16px</div>
+              <div style={{ padding: "10px 0", fontSize: 13, color: SUB, borderTop: `1px dashed ${LINE}` }}>↓ 아래 요소 (카드/안내/버튼 등)</div>
+            </div>
+            <Spec rows={[
+              ["기본 상하 여백", "dimension/x4 · 16px", "위·아래 인접 요소와"],
+              ["섹션 구분 시", "dimension/x6 · 24px", "결제처럼 묶음 안에 있을 땐 그룹 padding 따름"],
+              ["CTA 버튼과", "최소 x4 · 16px 이상", "붙으면 오탭 위험"],
+            ]}/>
+          </Card>
+
+          <Card title="배치 원칙 요약" accent="#19254D">
+            <ul style={{ fontSize: 13, color: INK, lineHeight: 1.8, margin: 0, paddingLeft: 18 }}>
+              <li>세그먼트는 <strong>상호 배타적 2-3개 옵션</strong>에만 사용. 4개 이상이면 다른 컴포넌트(드롭다운/리스트) 고려</li>
+              <li><strong>중첩 금지</strong> — 세그먼트 안에 세그먼트를 두지 않음</li>
+              <li>한 화면에 <strong>2개 이상 동시 배치 지양</strong> — 사용자가 무엇을 고르는지 혼란</li>
+              <li>탭 전환으로 <strong>화면 콘텐츠가 크게 바뀌면</strong> 세그먼트가 아니라 탭(Tab) 컴포넌트가 맞음</li>
+            </ul>
+          </Card>
+
+        </Section>
+
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root"))
+  .render(<SegmentedButtonComplete />);
+  </script>
+</body>
+</html>
